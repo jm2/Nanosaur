@@ -19,7 +19,7 @@ class HIDDeviceUSB implements HIDDevice {
     protected UsbEndpoint mInputEndpoint;
     protected UsbEndpoint mOutputEndpoint;
     protected InputThread mInputThread;
-    protected boolean mRunning;
+    protected volatile boolean mRunning;   // read by InputThread; matches SDL main
     protected boolean mFrozen;
     protected boolean mClaimed;
 

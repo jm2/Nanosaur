@@ -149,6 +149,24 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("run: python3 packaging/Release.py publish", publication)
         self.assertNotIn("contents: write", workflow.split("  publish-release:", 1)[0])
 
+    def test_unsigned_mac_dmg_name_matches_producer(self):
+        # build.py always names the DMG "<game>-<version>-mac.dmg"; the macOS job
+        # renames it when it is not notarized, giving the name Release.py expects.
+        self.assertIn('return f"{game_name}-{game_ver}-mac.dmg"', (ROOT / "build.py").read_text())
+        self.assertIn("Nanosaur-3.1.1-mac.dmg", release.expected_assets("3.1.1", True, True))
+        self.assertIn("Nanosaur-3.1.1-mac-unsigned.dmg", release.expected_assets("3.1.1", False, True))
+
+        workflow = (ROOT / ".github/workflows/ReleaseBuilds.yml").read_text()
+        mac_section = workflow.split("  build-macos:\n", 1)[1].split("  build-android:\n", 1)[0]
+        rename = mac_section.split("- name: Label unnotarized macOS artifacts as unsigned\n", 1)[1].split("- name:", 1)[0]
+        self.assertIn("if: ${{ steps.signing.outputs.signed != 'true' }}", rename)
+        self.assertIn('unsigned="${ARTIFACT_NAME%.dmg}-unsigned.dmg"', rename)
+        self.assertIn('mv "dist/$ARTIFACT_NAME" "dist/$unsigned"', rename)
+        self.assertIn('echo "ARTIFACT_NAME=$unsigned" >> "$GITHUB_ENV"', rename)
+        # The upload ships dist/ after the rename, so the renamed file is what publishes.
+        self.assertLess(mac_section.index(rename), mac_section.index("actions/upload-artifact"))
+        self.assertIn("path: dist/\n", mac_section.split("actions/upload-artifact", 1)[1])
+
     def test_android_release_apk_verifies_dual_abi(self):
         self.assertIn("Nanosaur-3.1.1-android.apk", release.expected_assets("3.1.1", False, True))
         self.assertIn("Nanosaur-3.1.1-android-unsigned.apk", release.expected_assets("3.1.1", False, False))
