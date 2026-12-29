@@ -4,11 +4,14 @@ This is Pangea Software’s **Nanosaur** updated to run on modern systems. Origi
 
 **Download the game for macOS, Windows or Linux here:** https://github.com/jorio/Nanosaur/releases
 
+**Android, iOS, Apple TV and touchscreen builds** come from this fork's releases: https://github.com/jm2/Nanosaur/releases
+(Android: install the `.apk`. iOS/tvOS: the downloads are unsigned and must be re-signed, e.g. with AltStore or Sideloadly.)
+
 ![Screenshot](docs/screenshot.png)
 
 ## Documentation
 
-- [BUILD](BUILD.md) — How to build Nanosaur on macOS, Windows or Linux.
+- [BUILD](BUILD.md) — How to build Nanosaur on macOS, Windows, Linux, Android, iOS or tvOS.
 - [CHANGELOG](CHANGELOG.md) — Nanosaur version history.
 - [LICENSE](LICENSE.md) — Licensing information (see also below).
 - [Instructions](docs/Nanosaur%20Instructions.pdf) — Original instruction manual.
@@ -31,6 +34,12 @@ To make it easier to port the game, I wrote an implementation of parts of the Ma
 Later, I extended Pomme to port several other Pangea games from the Mac OS 7-9 era (see “other Pangea game ports” below).
 
 The first release of this port used a [custom fork](https://github.com/jorio/Quesa) of [Quesa](https://github.com/jwwalker/Quesa) to render the game’s 3D graphics. Quesa is an independent implementation of QuickDraw 3D; it was incredibly useful to get the game up and running initially. Nanosaur has switched to a tailor-made renderer as of version 1.4.2.
+
+### Mobile and touch
+
+This fork brings the game to Android, iOS and Apple TV, following the approach of the [jm2/CroMagRally](https://github.com/jm2/CroMagRally) ports. The renderer draws with shaders on OpenGL 3.3 core / OpenGL ES 3.0; on iOS it runs over [ANGLE](https://chromium.googlesource.com/angle/angle)'s Metal backend.
+
+Phones, tablets and touchscreen computers get on-screen controls drawn in the game's own green-and-amber style: a stick (fixed or floating) or D-pad for walking and turning, and buttons for fire, jump, pick up, jetpack up/down, weapon swap, camera and pause. They appear when you touch the screen and step aside as soon as you pick up a keyboard, mouse or gamepad. Layout, opacity and size are in **Settings > Touch Controls**.
 
 ### Credits
 

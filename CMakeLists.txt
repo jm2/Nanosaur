@@ -761,6 +761,7 @@ if(BUILD_TESTING AND NOT NANOSAUR_MOBILE)
 			COMMAND_EXPAND_LISTS)
 	endif()
 	add_test(NAME touch_controls COMMAND NanosaurTouchControlsTests)
+	set(_nanosaur_test_targets NanosaurTouchControlsTests)
 
 	find_package(Python3 COMPONENTS Interpreter QUIET)
 	if(Python3_Interpreter_FOUND)
@@ -784,14 +785,24 @@ if(BUILD_TESTING AND NOT NANOSAUR_MOBILE)
 					$<TARGET_RUNTIME_DLLS:NanosaurAssetExtractionTests> $<TARGET_FILE_DIR:NanosaurAssetExtractionTests>
 				COMMAND_EXPAND_LISTS)
 		endif()
-		add_test(NAME asset_extraction COMMAND ${Python3_EXECUTABLE}
-			"${CMAKE_SOURCE_DIR}/Tests/RunWithScratch.py" $<TARGET_FILE:NanosaurAssetExtractionTests>)
+		# Extraction recovery, deterministic asset manifests, and the Android build
+		# wrappers' NDK cache handling (compilation itself is stubbed).
+		add_test(NAME android_assets_and_wrappers COMMAND ${Python3_EXECUTABLE}
+			"${CMAKE_SOURCE_DIR}/Tests/AndroidBuildTests.py" "${CMAKE_SOURCE_DIR}"
+			$<TARGET_FILE:NanosaurAssetExtractionTests> ${CMAKE_COMMAND})
 
-		add_test(NAME version_metadata
-			COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/Tests/VersionMetadataTests.py"
-			WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
-		add_test(NAME release_workflow
-			COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/Tests/ReleaseWorkflowTests.py"
-			WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+		list(APPEND _nanosaur_test_targets NanosaurAssetExtractionTests)
+
+		add_test(NAME version_metadata COMMAND ${Python3_EXECUTABLE}
+			"${CMAKE_SOURCE_DIR}/Tests/VersionMetadataTests.py" "${CMAKE_SOURCE_DIR}")
+		add_test(NAME release_workflow COMMAND ${Python3_EXECUTABLE}
+			"${CMAKE_SOURCE_DIR}/Tests/ReleaseWorkflowTests.py" "${CMAKE_SOURCE_DIR}")
+	endif()
+
+	if(SANITIZE AND NOT (WIN32 OR APPLE))
+		foreach(_test_target IN LISTS _nanosaur_test_targets)
+			target_compile_options(${_test_target} PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+			target_link_options(${_test_target} PRIVATE -fsanitize=address,undefined)
+		endforeach()
 	endif()
 endif()

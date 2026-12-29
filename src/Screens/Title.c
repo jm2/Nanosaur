@@ -394,10 +394,17 @@ static void Slideshow(const struct SlideshowEntry* slides)
 
 			if (!promptShownYet && slideAge > 2)
 			{
-				MoveTo(494, 480-4);
+#if defined(__TVOS__)
+				const char* prompt = " Click to continue ";
+#elif defined(__ANDROID__) || defined(__IOS__)
+				const char* prompt = " Tap to continue ";
+#else
+				const char* prompt = TouchInput_IsVisible() ? " Tap to continue " : " Hit SPACE to continue ";
+#endif
+				MoveTo(640 - TextWidthC(prompt), 480-4);	// right-aligned in the 640x480 backdrop
 				RGBBackColor2(0);
 				RGBForeColor2(0xFFFFFF);
-				DrawStringC(" Hit SPACE to continue ");
+				DrawStringC(prompt);
 				promptShownYet = true;
 			}
 
