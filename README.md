@@ -4,7 +4,7 @@ This is Pangea Software’s **Nanosaur** updated to run on modern systems. Origi
 
 **Download the game for macOS, Windows or Linux here:** https://github.com/jorio/Nanosaur/releases
 
-**Android, iOS, Apple TV and touchscreen builds** come from this fork's releases: https://github.com/jm2/Nanosaur/releases
+**Android, iOS, Apple TV and touchscreen builds** come from this fork's releases: https://github.com/jm2/Nanosaur/releases. Report problems with them at https://github.com/jm2/Nanosaur/issues
 (Android: install the `.apk`. iOS/tvOS: the downloads are unsigned and must be re-signed, e.g. with AltStore or Sideloadly.)
 
 ![Screenshot](docs/screenshot.png)
