@@ -273,8 +273,6 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 {
 			/* INIT PROJECTION MATRIX */
 
-	glMatrixMode(GL_PROJECTION);
-
 	FillProjectionMatrix(
 		&gCameraViewToFrustumMatrix,
 		setupInfo->fov,
@@ -282,12 +280,8 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 		setupInfo->hither,
 		setupInfo->yon);
 
-	glLoadMatrixf((const GLfloat*)&gCameraViewToFrustumMatrix.value[0][0]);
-
 
 			/* INIT MODELVIEW MATRIX */
-
-	glMatrixMode(GL_MODELVIEW);
 
 	FillLookAtMatrix(
 		&gCameraWorldToViewMatrix,
@@ -295,31 +289,18 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 		&setupInfo->cameraPlacement.pointOfInterest,
 		&setupInfo->cameraPlacement.upVector);
 
-	glLoadMatrixf((const GLfloat*)&gCameraWorldToViewMatrix.value[0][0]);
 
+			/* HAND MATRICES TO RENDERER */
+			//
+			// The renderer derives eye-space light directions from the view matrix,
+			// like glLightfv(GL_POSITION) used to with the camera's modelview loaded.
+			//
 
-
-
-
-
-			/* UPDATE LIGHT POSITIONS */
-
-	for (int i = 0; i < setupInfo->lights.numFillLights; i++)
-	{
-		GLfloat lightVec[4];
-
-		lightVec[0] = -setupInfo->lights.fillDirection[i].x;			// negate vector because OGL is stupid
-		lightVec[1] = -setupInfo->lights.fillDirection[i].y;
-		lightVec[2] = -setupInfo->lights.fillDirection[i].z;
-		lightVec[3] = 0;									// when w==0, this is a directional light, if 1 then point light
-		glLightfv(GL_LIGHT0+i, GL_POSITION, lightVec);
-	}
+	Render_SetCameraMatrices(&gCameraWorldToViewMatrix, &gCameraViewToFrustumMatrix);
 
 
 			/* GET CAMERA VIEW MATRIX INFO */
 
-	glGetFloatv(GL_MODELVIEW_MATRIX, (GLfloat *)&gCameraWorldToViewMatrix.value[0][0]);		// get camera's world to view matrix
-	glGetFloatv(GL_PROJECTION_MATRIX, (GLfloat *)&gCameraViewToFrustumMatrix.value[0][0]);	// get camera's view to frustrum matrix (to calc screen coords)
 	Q3Matrix4x4_Multiply(&gCameraWorldToViewMatrix, &gCameraViewToFrustumMatrix, &gCameraWorldToFrustumMatrix);		// calc world to frustum matrix
 
 
@@ -327,13 +308,8 @@ void CalcCameraMatrixInfo(QD3DSetupOutputType *setupInfo)
 			//
 			// this gets a view->world matrix for putting stuff in the infobar.
 			//
-				
+
 	Q3Matrix4x4_Invert(&gCameraWorldToViewMatrix,&gCameraAdjustMatrix);
-	
-
-
-
-	CHECK_GL_ERROR();
 }
 
 

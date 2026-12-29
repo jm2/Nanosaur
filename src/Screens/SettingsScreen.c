@@ -1,5 +1,12 @@
 #include "game.h"
 
+// Desktop-only rows (window mode, display picker, title bar) are hidden on phones, tablets and TV.
+#if defined(__IOS__) || defined(__TVOS__) || defined(__ANDROID__)
+	#define NANOSAUR_MOBILE_UI 1
+#else
+	#define NANOSAUR_MOBILE_UI 0
+#endif
+
 #define MAX_CHOICES 16
 
 static const uint32_t kBGColor		= 0x000000;
@@ -10,7 +17,6 @@ static const uint32_t kAccentColor	= 0x108020;
 
 static const int kColumnX[] = { 120, 320, 450, 580 };
 
-static int selectedEntry = 0;
 
 static int controlsHighlightedRow = 0;
 static int controlsHighlightedColumn = 0;
@@ -28,6 +34,7 @@ enum
 	kSettingsState_MainPage,
 	kSettingsState_ControlsPage,
 	kSettingsState_ControlsPage_AwaitingPress,
+	kSettingsState_TouchPage,
 };
 
 static int gSettingsState = kSettingsState_Off;
@@ -43,6 +50,7 @@ typedef struct SettingEntry
 
 
 static void Callback_EnterControls(void);
+static void Callback_EnterTouch(void);
 static void Callback_Difficulty(void);
 static void Callback_Music(void);
 static void Callback_Fullscreen(void);
@@ -56,16 +64,23 @@ static char gDisplayNameBuffers[MAX_CHOICES][64];
 static SettingEntry gSettingEntries[] =
 {
 	{nil							, "Configure Controls"	, Callback_EnterControls,	0,	{ NULL } },
+#if !defined(__TVOS__)
+	{nil							, "Touch Controls"		, Callback_EnterTouch,		0,	{ NULL } },
+#endif
 	{nil							, nil					, nil,						0,  { NULL } },
 	{&gGamePrefs.extreme			, "Game Difficulty"		, Callback_Difficulty,		2,	{ "EASY", "EXTREME!" } },
 	{nil							, nil					, nil,						0,  { NULL } },
 	{&gGamePrefs.music				, "Music"				, Callback_Music,			2,	{ "NO", "YES" }, },
 	{&gGamePrefs.ambientSounds		, "Ambient Sounds"		, nil,						2,	{ "NO", "YES" }, },
 	{nil							, nil					, nil,						0,  { NULL } },
+#if !NANOSAUR_MOBILE_UI
 	{&gGamePrefs.fullscreen			, "Fullscreen"			, Callback_Fullscreen,		2,	{ "NO", "YES" }, },
+#endif
 	{&gGamePrefs.vsync				, "V-Sync"				, Callback_VSync,			2,	{ "NO", "YES" }, },
 	{&gGamePrefs.force4x3			, "Aspect Ratio"		, NULL,						2,	{ "FILL SCREEN", "FORCE 4:3" }, },
+#if !NANOSAUR_MOBILE_UI
 	{&gGamePrefs.displayNum			, "Preferred Display"	, Callback_Fullscreen,		1,	{ "DEFAULT" }, },
+#endif
 	{&gGamePrefs.antialiasingLevel	, "Antialiasing"		, Callback_Antialiasing,	4,	{ "NO", "MSAA 2x", "MSAA 4x", "MSAA 8x" }, },
 	{nil							, nil					, nil,						0,  { NULL } },
 	{&gGamePrefs.highQualityTextures, "Texture Filtering"	, nil,						2,	{ "NO", "YES" }, },
@@ -76,10 +91,33 @@ static SettingEntry gSettingEntries[] =
 //	{&gGamePrefs.dust				, "Dust"				, nil,						2,	{ "NO", "YES" }, },
 	{nil							, nil					, nil,						0,  { NULL } },
 	{&gGamePrefs.mainMenuHelp		, "Show Help in Main Menu"		, nil,				2,	{ "NO", "YES" }, },
+#if !NANOSAUR_MOBILE_UI
 	{&gGamePrefs.debugInfoInTitleBar, "Debug Info in Title Bar",	Callback_DebugInfo,	2,  { "NO", "YES" } },
+#endif
 	{nil							, nil					, nil,						0,  { NULL } },
 	{nil							, "Done"				, Callback_Done,			0,  { NULL } },
 };
+
+static SettingEntry gTouchSettingEntries[] =
+{
+	{&gGamePrefs.touchOverlayMode	, "Touch Overlay"		, nil,						2,	{ "AUTO", "OFF" } },
+	{&gGamePrefs.touchMoveLayout	, "Movement"			, nil,						3,	{ "FIXED STICK", "FLOATING STICK", "D-PAD" } },
+	{&gGamePrefs.touchOpacity		, "Button Opacity"		, nil,						3,	{ "LOW", "MEDIUM", "HIGH" } },
+	{&gGamePrefs.touchScale			, "Button Size"			, nil,						3,	{ "SMALL", "MEDIUM", "LARGE" } },
+	{nil							, nil					, nil,						0,  { NULL } },
+	{nil							, "Done"				, Callback_Done,			0,  { NULL } },
+};
+
+typedef struct SettingsPage
+{
+	SettingEntry*	entries;
+	int				numEntries;
+	int				selected;
+} SettingsPage;
+
+static SettingsPage gMainPage = { gSettingEntries, (int) (sizeof(gSettingEntries) / sizeof(SettingEntry)), 0 };
+static SettingsPage gTouchPage = { gTouchSettingEntries, (int) (sizeof(gTouchSettingEntries) / sizeof(SettingEntry)), 0 };
+static SettingsPage* gCurrentPage = &gMainPage;
 
 static const char* kInputNeedCaptions[NUM_CONTROL_NEEDS] =
 {
@@ -111,8 +149,6 @@ static const char* kInputNeedCaptions[NUM_CONTROL_NEEDS] =
 	[kNeed_UIPause		] = nil,
 };
 
-static const int numSettingEntries = sizeof(gSettingEntries) / sizeof(SettingEntry);
-
 static bool needFullRender = false;
 
 
@@ -138,6 +174,13 @@ static void Callback_EnterControls(void)
 	gSettingsState = kSettingsState_ControlsPage;
 }
 
+static void Callback_EnterTouch(void)
+{
+	needFullRender = true;
+	gSettingsState = kSettingsState_TouchPage;
+	gCurrentPage = &gTouchPage;
+}
+
 static void Callback_Difficulty(void)
 {
 	SetProModeSettings(gGamePrefs.extreme);
@@ -158,7 +201,7 @@ static void Callback_Fullscreen(void)
 
 static void Callback_VSync(void)
 {
-	SDL_GL_SetSwapInterval(gGamePrefs.vsync ? 1 : 0);
+	Render_SetSwapInterval(gGamePrefs.vsync ? 1 : 0);
 }
 
 static void Callback_Antialiasing(void)
@@ -187,6 +230,11 @@ static void Callback_Done(void)
 
 		case kSettingsState_ControlsPage_AwaitingPress:
 			gSettingsState = kSettingsState_ControlsPage;
+			break;
+
+		case kSettingsState_TouchPage:
+			gSettingsState = kSettingsState_MainPage;
+			gCurrentPage = &gMainPage;
 			break;
 
 		default:
@@ -260,25 +308,46 @@ static void DrawSettingsPage(void)
 		Rect r = gCoverWindow->portRect;
 		EraseRect(&r);
 
-		const char* title = PRO_MODE ? "NANOSAUR EXTREME SETTINGS" : "NANOSAUR SETTINGS";
+		const char* title;
+		if (gCurrentPage == &gTouchPage)
+			title = "TOUCH CONTROLS";
+		else
+			title = PRO_MODE ? "NANOSAUR EXTREME SETTINGS" : "NANOSAUR SETTINGS";
 		MoveTo(kColumnX[0], 50);
 		RGBForeColor2(kTitleColor);
 		DrawStringC(title);
 
-		if (gShowAntialiasingWarning)
+		if (gCurrentPage == &gTouchPage)
+		{
+			static const char* kTouchHelp[] =
+			{
+				"The touch overlay appears as soon as you touch the screen,",
+				"and hides itself when you use a keyboard, mouse or gamepad.",
+				"",
+				"AUTO: show touch buttons in menus and during play.",
+				"OFF: touch buttons only in menus.",
+			};
+			RGBForeColor2(kMutedColor);
+			for (size_t line = 0; line < SDL_arraysize(kTouchHelp); line++)
+			{
+				MoveTo(kColumnX[0], 75 + (gTouchPage.numEntries + 2 + (int) line) * 16 + 12);
+				DrawStringC(kTouchHelp[line]);
+			}
+		}
+		else if (gShowAntialiasingWarning)
 		{
 			RGBForeColor2(0xFFFF9900);
 			MoveTo(80, 480 - 4); DrawStringC("The new antialiasing level will take effect when you restart the game.");
 		}
 	}
 
-	for (int i = 0; i < numSettingEntries; i++)
+	for (int i = 0; i < gCurrentPage->numEntries; i++)
 	{
-		bool isSelectedRow = (int) i == selectedEntry;
+		bool isSelectedRow = (int) i == gCurrentPage->selected;
 		if (!isSelectedRow && !needFullRender)
 			continue;
 
-		SettingEntry* entry = &gSettingEntries[i];
+		SettingEntry* entry = &gCurrentPage->entries[i];
 		if (!entry->label)
 			continue;
 
@@ -388,11 +457,12 @@ static void DrawControlsPage(void)
 
 static void NavigateSettingEntriesVertically(int delta)
 {
+	SettingsPage* page = gCurrentPage;
 	do
 	{
-		selectedEntry += delta;
-		selectedEntry = PositiveModulo(selectedEntry, (unsigned int)numSettingEntries);
-	} while (nil == gSettingEntries[selectedEntry].label);
+		page->selected += delta;
+		page->selected = PositiveModulo(page->selected, (unsigned int)page->numEntries);
+	} while (nil == page->entries[page->selected].label);
 	needFullRender = true;
 	PlayEffect(EFFECT_SELECT);
 }
@@ -408,11 +478,13 @@ static void NavigateSettingsPage(void)
 	if (GetNewNeedState(kNeed_UIDown))
 		NavigateSettingEntriesVertically(1);
 
+	SettingEntry* selectedEntry = &gCurrentPage->entries[gCurrentPage->selected];
+
 	if (GetNewNeedState(kNeed_UIConfirm) ||
-		(gSettingEntries[selectedEntry].valuePtr && (GetNewNeedState(kNeed_UILeft) || GetNewNeedState(kNeed_UIRight))))
+		(selectedEntry->valuePtr && (GetNewNeedState(kNeed_UILeft) || GetNewNeedState(kNeed_UIRight))))
 	{
 		int delta = GetNewNeedState(kNeed_UILeft) ? -1 : 1;
-		Cycle(&gSettingEntries[selectedEntry], delta);
+		Cycle(selectedEntry, delta);
 		PlayEffect(EFFECT_BLASTER);
 		needFullRender = true;
 	}
@@ -571,6 +643,7 @@ void DoSettingsScreen(void)
 
 	needFullRender = true;
 	gSettingsState = kSettingsState_FadeIn;
+	gCurrentPage = &gMainPage;
 
 	InitDisplayPref();
 
@@ -601,6 +674,7 @@ void DoSettingsScreen(void)
 				break;
 
 			case kSettingsState_MainPage:
+			case kSettingsState_TouchPage:
 				DrawSettingsPage();
 				needFullRender = false;
 				NavigateSettingsPage();
@@ -629,7 +703,7 @@ void DoSettingsScreen(void)
 		Render_DrawBackdrop(true);
 		Render_EndFrame();
 
-		SDL_GL_SwapWindow(gSDLWindow);
+		Render_SwapWindow();
 	}
 
 	SavePrefs(&gGamePrefs);

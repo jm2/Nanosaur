@@ -6,7 +6,7 @@
 #include "PommeVideo.h"
 #include "Video/Cinepak.h"
 
-#include <SDL3/SDL_opengl.h>
+
 
 //-----------------------------------------------------------------------------
 // Movie
@@ -77,7 +77,7 @@ void PlayAMovie(FSSpec* spec)
 		Render_StartFrame();
 		Render_DrawBackdrop(true);
 		Render_EndFrame();
-		SDL_GL_SwapWindow(gSDLWindow);
+		Render_SwapWindow();
 
 		unsigned int endTicks = SDL_GetTicks();
 		int diffTicks = endTicks - startTicks;

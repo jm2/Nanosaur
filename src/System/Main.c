@@ -65,6 +65,13 @@ void InitDefaultPrefs(void)
 	gGamePrefs.ambientSounds = true;
 	gGamePrefs.nanosaurTeethFix = true;
 	gGamePrefs.whiteSky = true;
+	gGamePrefs.touchOverlayMode = kTouchOverlayMode_Auto;
+	gGamePrefs.touchMoveLayout = kTouchMoveLayout_FixedStick;
+	gGamePrefs.touchOpacity = kTouchOpacity_Medium;
+	gGamePrefs.touchScale = TouchControls_GetDefaultScale();
+#if defined(__IOS__) || defined(__TVOS__) || defined(__ANDROID__)
+	gGamePrefs.mainMenuHelp = false;			// the help line talks about keyboard keys
+#endif
 
 	SDL_memcpy(gGamePrefs.keys, kDefaultKeyBindings, sizeof(gGamePrefs.keys));
 	_Static_assert(sizeof(kDefaultKeyBindings) == sizeof(gGamePrefs.keys), "size mismatch: default keybindings / prefs keybinings");
@@ -275,7 +282,8 @@ FSSpec	spec;
 			/* SEE IF PAUSE GAME */
 
 		if (GetNewNeedState(kNeed_UIPause)						// see if pause/abort
-			|| IsCmdQPressed())
+			|| IsCmdQPressed()
+			|| ConsumeBackgroundPauseRequest())				// app was sent to the background (mobile)
 		{
 			DoPaused();
 		}

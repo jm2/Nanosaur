@@ -12,6 +12,10 @@
 
 #include "game.h"
 
+#if defined(NANOSAUR_IOS_ANGLE)
+#include "ogl_context_ios_angle.h"
+#endif
+
 
 /****************************/
 /*    PROTOTYPES            */
@@ -31,6 +35,7 @@ static TQ3Area GetAdjustedPane(Rect paneClip);
 /*********************/
 
 SDL_GLContext					gGLContext = NULL;
+extern int						gCurrentAntialiasingLevel;
 RenderStats						gRenderStats;
 
 GLuint 							gShadowGLTextureName = 0;
@@ -58,8 +63,28 @@ void QD3D_Boot(void)
 	GAME_ASSERT_MESSAGE(gSDLWindow, "Gotta have a window to create a context");
 	GAME_ASSERT_MESSAGE(!gGLContext, "GL context already created!");
 
+#if defined(NANOSAUR_IOS_ANGLE)
+	int aaLevel = gCurrentAntialiasingLevel;
+	if (!OGL_Context_ANGLE_Create(gSDLWindow, &aaLevel))
+		DoFatalAlert("Failed to initialize ANGLE (Metal) OpenGL ES 3.0 context.");
+	gCurrentAntialiasingLevel = aaLevel;
+	gGamePrefs.antialiasingLevel = aaLevel;
+	gGLContext = (SDL_GLContext) 1;		// non-null sentinel; the real context lives in OGL_Context_ANGLE
+#else
 	gGLContext = SDL_GL_CreateContext(gSDLWindow);									// also makes it current
-	GAME_ASSERT_MESSAGE(gGLContext, SDL_GetError());
+	if (!gGLContext)
+	{
+		static char msg[512];
+		SDL_snprintf(msg, sizeof(msg),
+#if NANOSAUR_GLES3
+				"Nanosaur requires OpenGL ES 3.0.\n\nDetails: %s",
+#else
+				"Nanosaur requires OpenGL 3.3.\n\nDetails: %s",
+#endif
+				SDL_GetError());
+		DoFatalAlert(msg);
+	}
+#endif
 
 				/* FLUSH ANY GL ERRORS BEFORE STARTING */
 
@@ -71,6 +96,18 @@ void QD3D_Boot(void)
 	{
 		SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION, "Ignoring GL error 0x%x during context creation", err);
 	}
+
+	if (!OGL_LoadFunctions())
+	{
+		DoFatalAlert("Failed to load required OpenGL 3.3 / ES 3.0 functions.");
+	}
+
+	const char* glVer = (const char*) glGetString(GL_VERSION);
+	const char* glRen = (const char*) glGetString(GL_RENDERER);
+	SDL_Log("OpenGL context ready: %s [%s]", glVer ? glVer : "unknown", glRen ? glRen : "unknown");
+
+	Render_InitResources();
+	Render_InitState();
 }
 
 
@@ -80,9 +117,50 @@ void QD3D_Shutdown(void)
 {
 	if (gGLContext)
 	{
+#if defined(NANOSAUR_IOS_ANGLE)
+		if (OGL_Context_ANGLE_MakeCurrent())
+		{
+			TouchInput_DisposeGraphics();
+			Render_DisposeResources();
+		}
+		OGL_Context_ANGLE_Destroy();
+#else
+		if (gSDLWindow && SDL_GL_MakeCurrent(gSDLWindow, gGLContext))
+		{
+			TouchInput_DisposeGraphics();
+			Render_DisposeResources();
+		}
+		SDL_GL_MakeCurrent(gSDLWindow, NULL);
 		SDL_GL_DestroyContext(gGLContext);
+#endif
 		gGLContext = NULL;
 	}
+}
+
+
+/******************** QD3D: APP LIFECYCLE ***************************/
+
+void QD3D_OnAppWillEnterBackground(void)
+{
+#if defined(NANOSAUR_IOS_ANGLE)
+	OGL_Context_ANGLE_WillEnterBackground();
+#endif
+}
+
+void QD3D_OnAppDidEnterForeground(void)
+{
+#if defined(NANOSAUR_IOS_ANGLE)
+	OGL_Context_ANGLE_DidEnterForeground();
+#endif
+}
+
+bool QD3D_IsAppBackgrounded(void)
+{
+#if defined(NANOSAUR_IOS_ANGLE)
+	return OGL_Context_ANGLE_IsBackgrounded();
+#else
+	return false;
+#endif
 }
 
 
@@ -196,16 +274,16 @@ QD3DSetupOutputType	*outputPtr;
 		float camYon	= setupDefPtr->camera.yon;
 		float fogHither	= setupDefPtr->lights.fogHither;
 		float fogYon	= setupDefPtr->lights.fogYon;
-		glEnable(GL_FOG);
-		glHint(GL_FOG_HINT,		GL_NICEST);
-		glFogi(GL_FOG_MODE,		GL_LINEAR);
-		glFogf(GL_FOG_START,	camHither + fogHither * (camYon - camHither));
-		glFogf(GL_FOG_END,		camHither + fogYon    * (camYon - camHither));
-		glFogfv(GL_FOG_COLOR,	&setupDefPtr->view.clearColor.r);
-		//glFogf(GL_FOG_DENSITY,	0.5f);
+		Render_SetFog(
+				true,
+				camHither + fogHither * (camYon - camHither),
+				camHither + fogYon    * (camYon - camHither),
+				setupDefPtr->view.clearColor);
 	}
 	else
-		glDisable(GL_FOG);
+	{
+		Render_SetFog(false, 0, 0, setupDefPtr->view.clearColor);
+	}
 
 	Render_AllocBackdrop(GAME_VIEW_WIDTH, GAME_VIEW_HEIGHT);	// creates GL texture for backdrop
 	Render_ClearBackdrop(0);									// avoid residual junk from previous backdrop
@@ -230,7 +308,7 @@ QD3DSetupOutputType	*data;
 
 	if (gShadowGLTextureName != 0)
 	{
-		glDeleteTextures(1, &gShadowGLTextureName);
+		Render_DeleteTextures(1, &gShadowGLTextureName);
 		gShadowGLTextureName = 0;
 	}
 
@@ -254,63 +332,35 @@ QD3DSetupOutputType	*data;
 
 static void CreateLights(QD3DLightDefType *lightDefPtr)
 {
-//	glEnable(GL_LIGHTING);	// controlled by renderer.c
+	GAME_ASSERT(lightDefPtr->numFillLights >= 0 && lightDefPtr->numFillLights <= MAX_FILL_LIGHTS);
 
 			/************************/
 			/* CREATE AMBIENT LIGHT */
 			/************************/
 
-	if (lightDefPtr->ambientBrightness != 0)						// see if ambient exists
+	TQ3ColorRGB ambient =
 	{
-		GLfloat ambient[4] =
-		{
-			lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.r,
-			lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.g,
-			lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.b,
-			1
-		};
-		glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambient);
-	}
+		lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.r,
+		lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.g,
+		lightDefPtr->ambientBrightness * lightDefPtr->ambientColor.b,
+	};
 
 			/**********************/
 			/* CREATE FILL LIGHTS */
 			/**********************/
 
+	TQ3ColorRGB diffuse[MAX_FILL_LIGHTS];
+
 	for (int i = 0; i < lightDefPtr->numFillLights; i++)
 	{
-		static GLfloat lightamb[4] = { 0.0, 0.0, 0.0, 1.0 };
-		GLfloat lightVec[4];
-		GLfloat	diffuse[4];
-
-					/* SET FILL DIRECTION */
-
 		Q3Vector3D_Normalize(&lightDefPtr->fillDirection[i], &lightDefPtr->fillDirection[i]);
-		lightVec[0] = -lightDefPtr->fillDirection[i].x;		// negate vector because OGL is stupid
-		lightVec[1] = -lightDefPtr->fillDirection[i].y;
-		lightVec[2] = -lightDefPtr->fillDirection[i].z;
-		lightVec[3] = 0;									// when w==0, this is a directional light, if 1 then point light
-		glLightfv(GL_LIGHT0+i, GL_POSITION, lightVec);
 
-					/* SET COLOR */
-
-		glLightfv(GL_LIGHT0+i, GL_AMBIENT, lightamb);
-
-		diffuse[0] = lightDefPtr->fillColor[i].r * lightDefPtr->fillBrightness[i];
-		diffuse[1] = lightDefPtr->fillColor[i].g * lightDefPtr->fillBrightness[i];
-		diffuse[2] = lightDefPtr->fillColor[i].b * lightDefPtr->fillBrightness[i];
-		diffuse[3] = 1;
-
-		glLightfv(GL_LIGHT0+i, GL_DIFFUSE, diffuse);
-
-		glEnable(GL_LIGHT0+i);								// enable the light
+		diffuse[i].r = lightDefPtr->fillColor[i].r * lightDefPtr->fillBrightness[i];
+		diffuse[i].g = lightDefPtr->fillColor[i].g * lightDefPtr->fillBrightness[i];
+		diffuse[i].b = lightDefPtr->fillColor[i].b * lightDefPtr->fillBrightness[i];
 	}
 
-			/* KILL OTHER LIGHTS */
-
-	for (int i = lightDefPtr->numFillLights; i < MAX_FILL_LIGHTS; i++)
-	{
-		glDisable(GL_LIGHT0+i);
-	}
+	Render_SetLights(&ambient, lightDefPtr->numFillLights, lightDefPtr->fillDirection, diffuse);
 }
 
 
@@ -324,6 +374,18 @@ void QD3D_DrawScene(QD3DSetupOutputType *setupInfo, void (*drawRoutine)(QD3DSetu
 	GAME_ASSERT(setupInfo);
 	GAME_ASSERT(setupInfo->isActive);							// make sure it's legit
 	GAME_ASSERT(gGLContext);
+
+#if defined(NANOSAUR_IOS_ANGLE)
+	if (OGL_Context_ANGLE_IsBackgrounded())
+	{
+		// Keep the terrain's CPU-only supertile release pass running while GPU
+		// rendering is gated off so background frames cannot exhaust the pool.
+		SDL_Delay(16);
+		return;
+	}
+	bool didMakeCurrent = OGL_Context_ANGLE_MakeCurrent();
+	GAME_ASSERT_MESSAGE(didMakeCurrent, "Failed to make ANGLE EGL context current");
+#endif
 
 			/* CALC VIEWPORT DIMENSIONS */
 
@@ -370,7 +432,7 @@ void QD3D_DrawScene(QD3DSetupOutputType *setupInfo, void (*drawRoutine)(QD3DSetu
 
 	Render_EndFrame();
 
-	SDL_GL_SwapWindow(gSDLWindow);
+	Render_SwapWindow();
 }
 
 

@@ -313,8 +313,12 @@ typedef struct
 	Boolean	debugInfoInTitleBar;
 	Boolean	nanosaurTeethFix;
 	Boolean	force4x3;
+	Byte	touchOverlayMode;		// TouchOverlayMode
+	Byte	touchMoveLayout;		// TouchMoveLayout
+	Byte	touchOpacity;			// TouchOpacityLevel
+	Byte	touchScale;				// TouchScaleLevel
 	KeyBinding keys[NUM_CONTROL_NEEDS];
 }PrefsType;
 
-#define PREFS_MAGIC "Nanosaur Prefs v5"
+#define PREFS_MAGIC "Nanosaur Prefs v6"
 

@@ -10,6 +10,10 @@
 #include "PommeInit.h"
 #include "PommeFiles.h"
 
+#if defined(__ANDROID__)
+#include "assetextract.h"
+#endif
+
 extern "C"
 {
 	#include "game.h"
@@ -27,6 +31,18 @@ static fs::path FindGameData(const char* executablePath)
 
 	int attemptNum = 0;
 
+#if defined(__ANDROID__)
+	// Android: assets are extracted from the APK into the app's private storage at boot.
+	char* prefPath = SDL_GetPrefPath("Pangea Software", GAME_NAME);
+	if (prefPath)
+	{
+		dataPath = fs::path(prefPath) / "Data";
+		SDL_free(prefPath);
+		goto verify;
+	}
+	attemptNum = 2;
+#endif
+
 #if !(__APPLE__)
 	attemptNum++;		// skip macOS special case #0
 #endif
@@ -37,9 +53,13 @@ static fs::path FindGameData(const char* executablePath)
 tryAgain:
 	switch (attemptNum)
 	{
-		case 0:			// special case for macOS app bundles
+		case 0:			// special case for Apple app bundles
 			dataPath = executablePath;
+#if defined(__IOS__) || defined(__TVOS__)
+			dataPath = dataPath.parent_path() / "Data";		// iOS/tvOS bundles are flat
+#else
 			dataPath = dataPath.parent_path().parent_path() / "Resources";
+#endif
 			break;
 
 		case 1:
@@ -55,6 +75,9 @@ tryAgain:
 			throw std::runtime_error("Couldn't find the Data folder.");
 	}
 
+#if defined(__ANDROID__)
+verify:
+#endif
 	attemptNum++;
 
 	dataPath = dataPath.lexically_normal();
@@ -72,6 +95,31 @@ tryAgain:
 	return dataPath;
 }
 
+static void SetGLAttributes(void)
+{
+#if NANOSAUR_GLES3
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);		// avoid Z-fighting on mobile GPUs that default to 16
+#elif defined(__APPLE__)
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+#else
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+#endif
+}
+
 static void Boot(int argc, char** argv)
 {
 	SDL_SetAppMetadata(GAME_FULL_NAME, GAME_VERSION, GAME_IDENTIFIER);
@@ -86,12 +134,48 @@ static void Boot(int argc, char** argv)
 
 	// Find path to game data folder
 	const char* executablePath = argc > 0 ? argv[0] : NULL;
+
+#if defined(__ANDROID__)
+	{
+		char* prefPath = SDL_GetPrefPath("Pangea Software", GAME_NAME);
+		if (!prefPath)
+			throw std::runtime_error("Couldn't locate Android asset storage.");
+		fs::path assetRoot(prefPath);
+		SDL_free(prefPath);
+		ExtractAndroidAssets(assetRoot);
+	}
+#endif
+
 	fs::path dataPath = FindGameData(executablePath);
 
 	// Load game prefs before starting
 	LoadPrefs();
 
+	// Keep touch and mouse/pen input streams strictly separated so desktop mice,
+	// pens, trackpads, and synthetic touch-to-mouse events never spuriously
+	// activate or dismiss the touch overlay.
+	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_PEN_TOUCH_EVENTS, "0");
+	SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+
+#if defined(__IOS__) || defined(__TVOS__) || defined(__ANDROID__)
+	// Landscape only; the game's 4:3 layout doesn't work in portrait.
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
+
+#if defined(__ANDROID__)
+	// Deliver the system Back button to the game (pause / menu back) instead of closing the activity.
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#endif
+
+#if defined(__TVOS__)
+	// Let the Siri Remote act as a gamepad (D-pad + select/menu buttons).
+	SDL_SetHint(SDL_HINT_TV_REMOTE_AS_JOYSTICK, "1");
+#endif
+
+#if !defined(NANOSAUR_IOS_ANGLE)
 retryVideo:
+#endif
 	// Initialize SDL video subsystem
 	if (!SDL_Init(SDL_INIT_VIDEO))
 	{
@@ -99,9 +183,19 @@ retryVideo:
 	}
 
 	// Create window
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#if defined(NANOSAUR_IOS_ANGLE)
+	gCurrentAntialiasingLevel = gGamePrefs.antialiasingLevel;
+
+	gSDLWindow = SDL_CreateWindow(
+		GAME_FULL_NAME " " GAME_VERSION, 640, 480,
+		SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_FULLSCREEN);
+
+	if (!gSDLWindow)
+	{
+		throw std::runtime_error("Couldn't create SDL window.");
+	}
+#else
+	SetGLAttributes();
 
 	gCurrentAntialiasingLevel = gGamePrefs.antialiasingLevel;
 	if (gCurrentAntialiasingLevel != 0)
@@ -110,9 +204,12 @@ retryVideo:
 		SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 1 << gCurrentAntialiasingLevel);
 	}
 
-	gSDLWindow = SDL_CreateWindow(
-		GAME_FULL_NAME " " GAME_VERSION, 640, 480,
-		SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+	SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#if defined(__IOS__) || defined(__TVOS__) || defined(__ANDROID__)
+	windowFlags |= SDL_WINDOW_FULLSCREEN;
+#endif
+
+	gSDLWindow = SDL_CreateWindow(GAME_FULL_NAME " " GAME_VERSION, 640, 480, windowFlags);
 
 	if (!gSDLWindow)
 	{
@@ -130,6 +227,7 @@ retryVideo:
 			throw std::runtime_error("Couldn't create SDL window.");
 		}
 	}
+#endif
 
 	// Set up globals that the game expects
 	gCoverWindow = Pomme::Graphics::GetScreenPort();

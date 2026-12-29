@@ -228,6 +228,16 @@ void MoveToPreferredDisplay(void)
 
 void SetFullscreenMode(bool enforceDisplayPref)
 {
+#if defined(__IOS__) || defined(__TVOS__) || defined(__ANDROID__)
+	// Phones, tablets and TVs are always fullscreen; there's no window to manage.
+	(void) enforceDisplayPref;
+	gGamePrefs.fullscreen = true;
+	SDL_SetWindowFullscreen(gSDLWindow, true);
+	QD3D_OnWindowResized();
+	Render_SetSwapInterval(gGamePrefs.vsync ? 1 : 0);
+	return;
+#endif
+
 	if (!gGamePrefs.fullscreen)
 	{
 		SDL_SetWindowFullscreen(gSDLWindow, 0);
@@ -262,7 +272,7 @@ void SetFullscreenMode(bool enforceDisplayPref)
 	// Ensure the clipping pane gets resized properly after switching in or out of fullscreen mode
 	QD3D_OnWindowResized();
 
-	SDL_GL_SetSwapInterval(gGamePrefs.vsync ? 1 : 0);
+	Render_SetSwapInterval(gGamePrefs.vsync ? 1 : 0);
 
 	if (gGamePrefs.fullscreen)
 		SDL_HideCursor();

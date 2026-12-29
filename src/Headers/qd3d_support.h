@@ -88,6 +88,9 @@ typedef struct
 
 void QD3D_Boot(void);
 void QD3D_Shutdown(void);
+void QD3D_OnAppWillEnterBackground(void);
+void QD3D_OnAppDidEnterForeground(void);
+bool QD3D_IsAppBackgrounded(void);
 extern	void QD3D_SetupWindow(QD3DSetupInputType *setupDefPtr, QD3DSetupOutputType **outputHandle);
 extern	void QD3D_DisposeWindowSetup(QD3DSetupOutputType **dataHandle);
 extern	void QD3D_UpdateCameraFromTo(QD3DSetupOutputType *setupInfo, TQ3Point3D *from, TQ3Point3D *to);

@@ -1,5 +1,6 @@
-# External libraries
-extern/SDL*
+# External libraries (SDL3 is a submodule; ignore legacy prebuilt drops)
+extern/SDL3.framework/
+extern/SDL3-*/
 
 # Downloaded library cache
 cache/
@@ -19,3 +20,4 @@ cache/
 # macOS metadata
 .DS_Store
 
+src/Headers/version.h
