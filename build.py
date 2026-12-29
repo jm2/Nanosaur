@@ -77,13 +77,15 @@ if SYSTEM == "Darwin":
     help_build = "build app from Xcode project"
     help_package = "package up the game into a DMG"
 elif SYSTEM == "Windows":
-    default_generator = "Visual Studio 18 2026"
+    # No -G by default: CMake then picks the newest installed Visual Studio, so
+    # both VS2022 and VS2026 (which needs CMake 4.2+) work without extra flags.
+    default_generator = None
     if MACHINE == "ARM64":
         default_architecture = "ARM64"
     else:
         default_architecture = "x64"
-    help_configure = f"generate {default_generator} solution"
-    help_build = f"build exe from {default_generator} solution"
+    help_configure = "generate Visual Studio solution (newest installed version)"
+    help_build = "build exe from Visual Studio solution"
     help_package = "package up the game into a ZIP"
 else:
     default_generator = None

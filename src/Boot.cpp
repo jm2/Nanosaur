@@ -25,6 +25,15 @@ extern "C"
 	int gCurrentAntialiasingLevel;
 }
 
+#if defined(__ANDROID__)
+// SDL_GetPrefPath is the app's internal storage on Android, and SDL_IOFromFile
+// resolves a relative path such as "Data/Foo.tga" against internal storage
+// before it falls back to the APK's assets. Extracting into a subfolder keeps
+// "Data/..." from ever matching an extracted copy, so the extractor always
+// reads the APK's current bytes after an app update.
+static const char* const kAndroidExtractedAssetsDir = "ExtractedAssets";
+#endif
+
 static fs::path FindGameData(const char* executablePath)
 {
 	fs::path dataPath;
@@ -36,7 +45,7 @@ static fs::path FindGameData(const char* executablePath)
 	char* prefPath = SDL_GetPrefPath("Pangea Software", GAME_NAME);
 	if (prefPath)
 	{
-		dataPath = fs::path(prefPath) / "Data";
+		dataPath = fs::path(prefPath) / kAndroidExtractedAssetsDir / "Data";
 		SDL_free(prefPath);
 		goto verify;
 	}
@@ -140,7 +149,7 @@ static void Boot(int argc, char** argv)
 		char* prefPath = SDL_GetPrefPath("Pangea Software", GAME_NAME);
 		if (!prefPath)
 			throw std::runtime_error("Couldn't locate Android asset storage.");
-		fs::path assetRoot(prefPath);
+		fs::path assetRoot = fs::path(prefPath) / kAndroidExtractedAssetsDir;
 		SDL_free(prefPath);
 		ExtractAndroidAssets(assetRoot);
 	}

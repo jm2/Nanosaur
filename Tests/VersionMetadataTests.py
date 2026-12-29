@@ -85,8 +85,18 @@ def main() -> None:
         root / "iOSBuild/Nanosaur/Info.plist",
         root / "tvOSBuild/Nanosaur/Info.plist",
     ):
-        require_text(plist, "$(MARKETING_VERSION)")
-        require_text(plist, "$(CURRENT_PROJECT_VERSION)")
+        # CMake fills ${MACOSX_BUNDLE_*} for every generator; Xcode-only $(...)
+        # tokens would stay literal in a Ninja or Makefile build.
+        require_text(plist, "${MACOSX_BUNDLE_SHORT_VERSION_STRING}")
+        require_text(plist, "${MACOSX_BUNDLE_BUNDLE_VERSION}")
+        if "$(" in plist.read_text(encoding="utf-8"):
+            fail(f"{plist} uses Xcode-only $(...) build-setting tokens")
+    for property_name, source in (
+        ("MACOSX_BUNDLE_SHORT_VERSION_STRING", "GAME_VERSION"),
+        ("MACOSX_BUNDLE_BUNDLE_VERSION", "APPLE_BUILD_NUMBER"),
+    ):
+        if not re.search(rf"{property_name}\s+\$\{{{source}\}}", cmake):
+            fail(f"CMake does not set {property_name} from {source}")
 
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     if f"**v{game_version} (" not in changelog:

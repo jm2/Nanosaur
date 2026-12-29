@@ -242,6 +242,7 @@ FSSpec	spec;
 	InitLevel();
 
 	gGameOverFlag = false;
+	ConsumeBackgroundPauseRequest();					// a request from before this level doesn't belong to it
 
 	MakeFadeEvent(true);
 	QD3D_CalcFramesPerSecond();
@@ -281,9 +282,10 @@ FSSpec	spec;
 				
 			/* SEE IF PAUSE GAME */
 
+		bool backgroundPause = ConsumeBackgroundPauseRequest();	// app was sent to the background (mobile); always consume
 		if (GetNewNeedState(kNeed_UIPause)						// see if pause/abort
 			|| IsCmdQPressed()
-			|| ConsumeBackgroundPauseRequest())				// app was sent to the background (mobile)
+			|| backgroundPause)
 		{
 			DoPaused();
 		}
@@ -333,6 +335,7 @@ FSSpec	spec;
 	}
 
 			/* CLEANUP */
+	ConsumeBackgroundPauseRequest();					// nor does one made during the closing fade
 	CleanupLevel();
 
 

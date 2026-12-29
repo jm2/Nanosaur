@@ -58,10 +58,11 @@ If you want to build the game **manually** instead, the rest of this document de
     git clone --recurse-submodules https://github.com/jm2/Nanosaur.git
     cd Nanosaur
     ```
-1. Prep the Visual Studio solution (use `-G "Visual Studio 17 2022"` for VS2022, and `-A ARM64` for Windows on Arm):
+1. Prep the Visual Studio solution (use `-A ARM64` for Windows on Arm):
     ```
-    cmake -G "Visual Studio 18 2026" -A x64 -S . -B build
+    cmake -G "Visual Studio 17 2022" -A x64 -S . -B build
     ```
+    For VS2026, use `-G "Visual Studio 18 2026"` instead; that generator needs CMake 4.2 or later. `build.py` picks the newest installed Visual Studio by itself.
 1. Now you can open the solution in `build` with Visual Studio, or you can just go ahead and build the game:
     ```
     cmake --build build --config Release

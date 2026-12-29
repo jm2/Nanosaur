@@ -163,6 +163,8 @@ void TouchInput_BeginFrame(void)
 	gTouchTappedThisFrame = false;
 	gTouchState.freshTapPending = false;
 	RefreshTouchLayout();		// keep layout fresh for this frame's hit-testing
+	if (gTouchLayoutValid)
+		TouchControls_SyncContext(&gTouchState, &gTouchLayout);	// before this frame's new fingers arrive
 }
 
 bool TouchInput_IsVisible(void)
@@ -450,6 +452,11 @@ static void PushQuad(Render2DQuad* quads, int* numQuads, int maxQuads,
 void TouchInput_DrawOverlay(void)
 {
 	if (!TouchInput_IsVisible() || !gTouchLayoutValid || gWindowWidth <= 0 || gWindowHeight <= 0)
+		return;
+
+	// iOS suspends GPU work in the background; the screens that present frames
+	// directly (title, movies, settings) still call Render_SwapWindow then.
+	if (QD3D_IsAppBackgrounded())
 		return;
 
 	EnsureAtlasTexture();

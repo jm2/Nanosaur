@@ -587,6 +587,20 @@ void TouchControls_PruneMissingFingers(TouchControllerState *state,
   }
 }
 
+void TouchControls_SyncContext(TouchControllerState *state,
+                               const TouchLayout *layout) {
+  if (!state || !layout)
+    return;
+  // Switching between Menu and Gameplay while visible clears held fingers so a
+  // gameplay button press cannot accidentally confirm/cancel the Pause menu.
+  if (state->lastContext != layout->context) {
+    if (state->visible) {
+      TouchControls_ClearFingers(state);
+    }
+    state->lastContext = layout->context;
+  }
+}
+
 void TouchControls_Evaluate(TouchControllerState *state,
                             const TouchConfig *config,
                             const TouchLayout *layout) {
@@ -600,14 +614,9 @@ void TouchControls_Evaluate(TouchControllerState *state,
     return;
   }
 
-  // Switching between Menu and Gameplay while visible clears held fingers so a
-  // gameplay button press cannot accidentally confirm/cancel the Pause menu.
-  if (state->lastContext != layout->context) {
-    if (state->visible) {
-      TouchControls_ClearFingers(state);
-    }
-    state->lastContext = layout->context;
-  }
+  // Normally already synced at the start of the frame; this catches a context
+  // change that happened while the frame's events were processed.
+  TouchControls_SyncContext(state, layout);
 
   memset(state->controlPressed, 0, sizeof(state->controlPressed));
   memset(&state->output, 0, sizeof(state->output));

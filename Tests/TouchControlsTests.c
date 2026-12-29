@@ -580,6 +580,25 @@ static void TestSameFrameTapCrossDeviceAndPruning(void) {
   CHECK(!state.output.pause && !state.output.uiConfirm && !state.output.uiBack);
   TouchControls_HandleFingerUp(&state, 1, 2);
 
+  // 2b. A tap in the first frame after pausing still reaches the menu: the
+  // frame starts by syncing the context, so only the held gameplay finger goes.
+  TouchControls_Evaluate(&state, &cfg, &play);
+  CHECK(TouchControls_HandleFingerDown(&state, &cfg, &play, 1,
+                                       SDL_TOUCH_DEVICE_DIRECT, "", 3,
+                                       NormX(&play, pause->cx),
+                                       NormY(&play, pause->cy)));
+  TouchControls_Evaluate(&state, &cfg, &play);
+  CHECK(state.output.pause);
+  TouchControls_SyncContext(&state, &menu); // pause-menu frame begins
+  CHECK(TouchControls_HandleFingerDown(&state, &cfg, &menu, 1,
+                                       SDL_TOUCH_DEVICE_DIRECT, "", 4,
+                                       NormX(&menu, ok->cx),
+                                       NormY(&menu, ok->cy)));
+  TouchControls_HandleFingerUp(&state, 1, 4);
+  TouchControls_Evaluate(&state, &cfg, &menu);
+  CHECK(state.output.uiConfirm && !state.output.pause);
+  TouchControls_HandleFingerUp(&state, 1, 3);
+
   // 3. FINGER_UP from another device with the same finger ID doesn't release
   TouchControls_Evaluate(&state, &cfg, &play);
   float sx = NormX(&play, play.stick.restX), sy = NormY(&play, play.stick.restY);

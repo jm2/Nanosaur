@@ -34,6 +34,16 @@ foreach(asset IN LISTS asset_files)
     if(asset STREQUAL "Data/files.txt" OR asset STREQUAL "Data/content.sha256")
         continue()
     endif()
+    # Skip what AGP's default ignoreAssetsPattern leaves out of the APK (hidden
+    # files such as .DS_Store, directories starting with "_", editor backups...),
+    # so the manifest never lists an asset the APK doesn't contain.
+    string(TOLOWER "${asset}" asset_lower)
+    if(asset_lower MATCHES "(^|/)\\."
+       OR asset_lower MATCHES "(^|/)_[^/]*/"
+       OR asset_lower MATCHES "(^|/)(cvs|thumbs\\.db|picasa\\.ini)(/|$)"
+       OR asset_lower MATCHES "(~|\\.scc)(/|$)")
+        continue()
+    endif()
     if(asset MATCHES "[\r\n]")
         message(FATAL_ERROR "Asset paths cannot contain line breaks")
     endif()

@@ -33,6 +33,12 @@ def manifest_test(scratch):
     assert (assets / "Data/files.txt").read_text() == "Data/a.bin\nData/z file.bin\n"
     run(command)
     assert marker.read_bytes() == before, "manifest is not deterministic"
+    # Names AGP leaves out of the APK must not be listed, or extraction would fail.
+    for ignored in (".DS_Store", "_build/stray.bin", "backup.bin~", "Thumbs.db"):
+        write(assets / "Data" / ignored, "not packaged")
+    run(command)
+    assert (assets / "Data/files.txt").read_text() == "Data/a.bin\nData/z file.bin\n", "listed an asset AGP ignores"
+    assert marker.read_bytes() == before, "an asset AGP ignores changed the content identity"
     write(assets / "Data/z file.bin", "after")
     run(command)
     assert marker.read_bytes() != before, "same-version content change did not change identity"
