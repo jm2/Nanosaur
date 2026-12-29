@@ -74,10 +74,7 @@ void PlayAMovie(FSSpec* spec)
 		Rect damage = {0, 0, (SInt16) movie.height, (SInt16) movie.width};
 		DamagePortRegion(&damage);
 
-		Render_StartFrame();
-		Render_DrawBackdrop(true);
-		Render_EndFrame();
-		Render_SwapWindow();
+		Render_PresentBackdropFrame();
 
 		unsigned int endTicks = SDL_GetTicks();
 		int diffTicks = endTicks - startTicks;

@@ -205,6 +205,12 @@ void Render_ClearBackdrop(uint32_t argb);
 
 void Render_DrawBackdrop(bool keepBackdropAspectRatio);
 
+// Draws and presents one frame of the 2D backdrop (title, movies, settings,
+// freeze-frame fades). While iOS has the app in the background it issues no GL
+// work at all and just paces the loop; pending backdrop damage is kept for the
+// next visible frame.
+void Render_PresentBackdropFrame(void);
+
 #pragma mark -
 
 void Render_SetWindowGamma(float percent);

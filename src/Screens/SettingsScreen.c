@@ -699,11 +699,7 @@ void DoSettingsScreen(void)
 		QD3D_CalcFramesPerSecond();
 		DoSoundMaintenance();
 
-		Render_StartFrame();
-		Render_DrawBackdrop(true);
-		Render_EndFrame();
-
-		Render_SwapWindow();
+		Render_PresentBackdropFrame();
 	}
 
 	SavePrefs(&gGamePrefs);

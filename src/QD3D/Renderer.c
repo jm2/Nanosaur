@@ -1920,6 +1920,27 @@ void Render_SetWindowGamma(float percent)
 	gFadeOverlayOpacity = (100.0f - percent) / 100.0f;
 }
 
+void Render_PresentBackdropFrame(void)
+{
+#if defined(NANOSAUR_IOS_ANGLE)
+	// iOS suspends GPU work in the background, and ANGLE can submit Metal
+	// command buffers before the present, so skip the whole frame (as
+	// QD3D_DrawScene does for 3D scenes).
+	if (OGL_Context_ANGLE_IsBackgrounded())
+	{
+		SDL_Delay(16);
+		return;
+	}
+	if (!OGL_Context_ANGLE_MakeCurrent())
+		return;
+#endif
+
+	Render_StartFrame();
+	Render_DrawBackdrop(true);
+	Render_EndFrame();
+	Render_SwapWindow();
+}
+
 void Render_FreezeFrameFadeOut(void)
 {
 #if !ALLOW_FADE
@@ -1940,10 +1961,7 @@ void Render_FreezeFrameFadeOut(void)
 
 		if (!gGameViewInfoPtr)
 		{
-			Render_StartFrame();
-			Render_DrawBackdrop(true);
-			Render_EndFrame();
-			Render_SwapWindow();
+			Render_PresentBackdropFrame();
 		}
 		else if (gTerrainPtr)
 		{

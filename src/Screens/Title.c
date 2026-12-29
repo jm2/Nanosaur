@@ -412,10 +412,7 @@ static void Slideshow(const struct SlideshowEntry* slides)
 			DoSoundMaintenance();
 			QD3D_CalcFramesPerSecond(); // required to properly cap the framerate
 
-			Render_StartFrame();
-			Render_DrawBackdrop(true);
-			Render_EndFrame();
-			Render_SwapWindow();
+			Render_PresentBackdropFrame();
 
 			if (gamma < 100)
 				wantOut = false;

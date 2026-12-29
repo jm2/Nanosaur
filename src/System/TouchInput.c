@@ -454,8 +454,8 @@ void TouchInput_DrawOverlay(void)
 	if (!TouchInput_IsVisible() || !gTouchLayoutValid || gWindowWidth <= 0 || gWindowHeight <= 0)
 		return;
 
-	// iOS suspends GPU work in the background; the screens that present frames
-	// directly (title, movies, settings) still call Render_SwapWindow then.
+	// iOS suspends GPU work in the background. The frame paths already skip
+	// drawing then; this keeps any other Render_SwapWindow caller safe too.
 	if (QD3D_IsAppBackgrounded())
 		return;
 
