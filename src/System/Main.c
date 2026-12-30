@@ -238,11 +238,11 @@ float	fps;
 FSSpec	spec;
 
 			/* INIT LEVEL */
-			
-	InitLevel();
+
+	ConsumeBackgroundPauseRequest();					// a request from before this level doesn't belong to it
+	InitLevel();										// one raised while loading does: the loop's first frame pauses
 
 	gGameOverFlag = false;
-	ConsumeBackgroundPauseRequest();					// a request from before this level doesn't belong to it
 
 	MakeFadeEvent(true);
 	QD3D_CalcFramesPerSecond();

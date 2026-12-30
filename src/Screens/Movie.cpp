@@ -86,12 +86,15 @@ void PlayAMovie(FSSpec* spec)
 		movieAbortedByUser = UserWantsOut();
 	}
 
-	// Freeze on last frame while audio track is still playing (Lose.mov requires this)
+	// Freeze on last frame while audio track is still playing (Lose.mov requires this).
+	// Keep presenting it: if iOS backgrounded the app as the last frame came in, that
+	// frame was skipped, and this shows it once the app is back in the foreground.
 	while (!movieAbortedByUser && movie.audioStream.GetState() == cmixer::CM_STATE_PLAYING)
 	{
 		SDL_Delay(100);
 		UpdateInput();
 		movieAbortedByUser = UserWantsOut();
+		Render_PresentBackdropFrame();
 	}
 
 	Render_FreezeFrameFadeOut();

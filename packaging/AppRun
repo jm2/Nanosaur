@@ -1,7 +1,10 @@
 #!/bin/sh
 set -e
+# The AppImage runtime sets APPDIR; a standalone .AppDir (build.py --no-appimage) doesn't.
+HERE="$(dirname "$(readlink -f "$0")")"
+APPDIR="${APPDIR:-$HERE}"
 cd "${APPDIR}"
 export LD_LIBRARY_PATH="${APPDIR}/usr/lib/${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export XDG_DATA_DIRS="${HERE}/usr/share/${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+export XDG_DATA_DIRS="${APPDIR}/usr/share/${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
 EXEC="$(grep -e '^Exec=.*' "${APPDIR}"/*.desktop | head -n 1 | cut -d "=" -f 2 | cut -d " " -f 1)"
 exec "${APPDIR}/usr/bin/${EXEC}" "$@"
