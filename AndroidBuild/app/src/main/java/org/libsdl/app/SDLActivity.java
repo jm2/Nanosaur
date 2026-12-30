@@ -1,3 +1,7 @@
+// Altered for Nanosaur from SDL 3.4.12's android-project copy: a focus change returns before
+// touching HID devices when the native libraries failed to load, locale codes are compared by
+// value, a message box dismissed before its caller starts waiting no longer blocks that caller,
+// and trailing whitespace is trimmed. See THIRD-PARTY-LICENSES.md.
 package org.libsdl.app;
 
 import android.app.Activity;
@@ -1571,6 +1575,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
     /** Result of current messagebox. Also used for blocking the calling thread. */
     protected final int[] messageboxSelection = new int[1];
+    // Set when the dialog is dismissed; guarded by messageboxSelection's monitor.
+    protected boolean messageboxDismissed = false;
 
     /**
      * This method is called by SDL using JNI.
@@ -1591,7 +1597,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             final String[] buttonTexts,
             final int[] colors) {
 
-        messageboxSelection[0] = -1;
+        synchronized (messageboxSelection) {
+            messageboxSelection[0] = -1;
+            messageboxDismissed = false;
+        }
 
         // sanity checks
 
@@ -1623,7 +1632,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         synchronized (messageboxSelection) {
             try {
-                messageboxSelection.wait();
+                // The dialog can be dismissed before we get here, and notify() wakes no one who
+                // isn't waiting yet, so wait only until a dismissal has been recorded.
+                while (!messageboxDismissed) {
+                    messageboxSelection.wait();
+                }
             } catch (InterruptedException ex) {
                 ex.printStackTrace();
                 return -1;
@@ -1671,7 +1684,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             @Override
             public void onDismiss(DialogInterface unused) {
                 synchronized (messageboxSelection) {
-                    messageboxSelection.notify();
+                    messageboxDismissed = true;
+                    messageboxSelection.notifyAll();
                 }
             }
         });

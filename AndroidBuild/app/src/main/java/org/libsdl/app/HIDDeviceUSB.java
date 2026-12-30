@@ -1,3 +1,6 @@
+// Altered for Nanosaur from SDL 3.4.12's android-project copy: the input thread's mRunning flag is
+// volatile, vendor and product IDs are formatted with Integer.toHexString, report IDs are read as
+// unsigned, and trailing whitespace is trimmed. See THIRD-PARTY-LICENSES.md.
 package org.libsdl.app;
 
 import android.hardware.usb.*;
@@ -170,7 +173,8 @@ class HIDDeviceUSB implements HIDDevice {
             int offset = 0;
             int length = report.length;
             boolean skipped_report_id = false;
-            byte report_number = report[0];
+            // Unsigned, or IDs 0x80-0xFF would sign-extend over the report type in wValue
+            int report_number = report[0] & 0xFF;
 
             if (report_number == 0x0) {
                 ++offset;
@@ -215,7 +219,8 @@ class HIDDeviceUSB implements HIDDevice {
         int offset = 0;
         int length = report.length;
         boolean skipped_report_id = false;
-        byte report_number = report[0];
+        // Unsigned, or IDs 0x80-0xFF would sign-extend over the report type in wValue
+        int report_number = report[0] & 0xFF;
 
         if (mConnection == null) {
             Log.w(TAG, "readReport() called with no device connection");
