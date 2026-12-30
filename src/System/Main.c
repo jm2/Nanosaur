@@ -335,8 +335,8 @@ FSSpec	spec;
 	}
 
 			/* CLEANUP */
-	ConsumeBackgroundPauseRequest();					// nor does one made during the closing fade
-	CleanupLevel();
+	ConsumeBackgroundPauseRequest();					// nor does one from the level's last frames
+	CleanupLevel();										// (one raised during its closing fade is dropped when the next level starts)
 
 
 			/* PLAY WIN MOVIE */
