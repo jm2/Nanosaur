@@ -73,5 +73,8 @@ bool AreAnyNewKeysPressed(void);
 bool GetNewNeedState(int needID);
 bool GetNeedState(int needID);
 
+// True once after the app was sent to the background mid-level (mobile auto-pause).
+bool ConsumeBackgroundPauseRequest(void);
+
 SDL_Gamepad* TryOpenGamepad(bool showMessageOnFailure);
 void OnJoystickRemoved(SDL_JoystickID which);

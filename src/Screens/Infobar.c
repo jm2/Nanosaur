@@ -771,14 +771,14 @@ Boolean					forceUpdate = false;
 				/* UPDATE THE TEXTURE */
 				/**********************/
 
-		Render_BindTexture(gGPSObj->MeshList[0]->glTextureName);
-		glTexSubImage2D(
-				GL_TEXTURE_2D,
-				0,
+		Render_UpdateTexture(
+				gGPSObj->MeshList[0]->glTextureName,
 				0,
 				0,
 				GPS_MAP_TEXTURE_SIZE,
 				GPS_MAP_TEXTURE_SIZE,
+				GPS_MAP_TEXTURE_SIZE,
+				GL_RGB,
 				GL_BGRA,
 #if !(__BIG_ENDIAN__)
 				GL_UNSIGNED_INT_8_8_8_8,

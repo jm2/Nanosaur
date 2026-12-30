@@ -1,5 +1,6 @@
-# External libraries
-extern/SDL*
+# External libraries (SDL3 is a submodule; ignore legacy prebuilt drops)
+extern/SDL3.framework/
+extern/SDL3-*/
 
 # Downloaded library cache
 cache/
@@ -19,3 +20,23 @@ cache/
 # macOS metadata
 .DS_Store
 
+src/Headers/version.h
+
+# Python bytecode from build/test helpers
+__pycache__/
+
+# Android: Gradle state and files staged by build_android.sh / build_android.ps1
+AndroidBuild/.gradle
+AndroidBuild/build/
+AndroidBuild/app/build/
+AndroidBuild/local.properties
+AndroidBuild/app/src/main/assets
+AndroidBuild/app/src/main/jniLibs
+Data/files.txt
+Data/content.sha256
+
+# Apple mobile packaging outputs (build_ios.sh / build_tvos.sh with PACKAGE=1)
+/Payload/
+/*.ipa
+/*-tvos-unsigned.zip
+/*-dSYM.zip

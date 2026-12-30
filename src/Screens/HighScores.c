@@ -11,6 +11,10 @@
 
 #include "game.h"
 
+#if NANOSAUR_USE_TVOS_STORAGE
+#include "TVOSStorage.h"
+#endif
+
 
 /****************************/
 /*    PROTOTYPES            */
@@ -200,6 +204,19 @@ short				refNum;
 FSSpec				file;
 long				count;
 
+#if NANOSAUR_USE_TVOS_STORAGE
+	switch (TVOS_LoadUserData("HighScores", &gHighScores[0], sizeof(HighScoreType) * NUM_SCORES))
+	{
+		case kTVOSStorage_OK:
+			return;
+		case kTVOSStorage_NotFound:
+			break;		// Fall back to a file left in the (purgeable) prefs folder
+		default:
+			ClearHighScores();
+			return;
+	}
+#endif
+
 				/* OPEN FILE */
 					
 	MakePrefsFSSpec("HighScores", &file);
@@ -232,6 +249,13 @@ FSSpec				file;
 OSErr				iErr;
 short				refNum;
 long				count;
+
+#if NANOSAUR_USE_TVOS_STORAGE
+	if (kTVOSStorage_OK != TVOS_SaveUserData("HighScores", &gHighScores[0], sizeof(HighScoreType) * NUM_SCORES))
+		DoAlert("Unable to Save High Scores file!");
+	(void) file; (void) iErr; (void) refNum; (void) count;
+	return;
+#endif
 
 				/* CREATE BLANK FILE */
 				
@@ -386,6 +410,15 @@ short		i;
 			UpdateNameAndCursor(true,LEFT_EDGE,0,0);
 		}
 
+				/* TOUCH: BRING BACK A DISMISSED ON-SCREEN KEYBOARD */
+
+		if (TouchInput_TappedThisFrame()
+			&& SDL_HasScreenKeyboardSupport()
+			&& !SDL_ScreenKeyboardShown(gSDLWindow))
+		{
+			SDL_StartTextInput(gSDLWindow);
+		}
+
 				/* MOVE CAMERA */
 				
 		camWobble += gFramesPerSecondFrac;
@@ -395,7 +428,9 @@ short		i;
 				/* DRAW SCENE */
 				
 		QD3D_DrawScene(gGameViewInfoPtr,DrawObjects);	
-	} while (!GetSDLKeyState(SDL_SCANCODE_RETURN) && !GetSDLKeyState(SDL_SCANCODE_KP_ENTER));
+	} while (!GetSDLKeyState(SDL_SCANCODE_RETURN)
+			&& !GetSDLKeyState(SDL_SCANCODE_KP_ENTER)
+			&& !GetNewNeedState(kNeed_UIConfirm));		// touch OK button / gamepad (keyboard needs are off during text input)
 
 			/* CLEANUP */
 
@@ -417,7 +452,8 @@ static bool TypeNewKey(void)
 
 				/* DELETE */
 
-	if (GetNewSDLKeyState(SDL_SCANCODE_BACKSPACE))
+	if (GetNewSDLKeyState(SDL_SCANCODE_BACKSPACE)
+		|| GetNewNeedState(kNeed_UIBack))			// touch Back button / gamepad
 	{
 		if (gCursorPosition > 0)
 		{

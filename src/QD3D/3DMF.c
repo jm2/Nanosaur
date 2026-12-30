@@ -108,7 +108,7 @@ void Free3DMFGroup(Byte groupNum)
 	if (gObjectGroupTextures[groupNum] != nil)
 	{
 		GAME_ASSERT(gObjectGroupFile[groupNum] != nil);
-		glDeleteTextures(gObjectGroupFile[groupNum]->numTextures, gObjectGroupTextures[groupNum]);
+		Render_DeleteTextures(gObjectGroupFile[groupNum]->numTextures, gObjectGroupTextures[groupNum]);
 		DisposePtr((Ptr) gObjectGroupTextures[groupNum]);
 		gObjectGroupTextures[groupNum] = nil;
 	}

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "ogl_gl.h"
 #include <Pomme.h>
 #include <QD3D.h>
 #include <QD3DMath.h>
@@ -48,6 +48,7 @@ extern "C"
 #include "player_control.h"
 #include "qd3d_geometry.h"
 #include "renderer.h"
+#include "touch_input.h"
 #include "skeletonanim.h"
 #include "skeletonjoints.h"
 #include "skeletonobj.h"
@@ -62,6 +63,8 @@ extern "C"
 #include "weapons.h"
 #include "window.h"
 
+extern	int						gWindowWidth;
+extern	int						gWindowHeight;
 extern	Boolean					gDisableAnimSounds;
 extern	Boolean					gGamePaused;
 extern	Boolean					gGameOverFlag;

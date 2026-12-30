@@ -11,6 +11,10 @@
 
 #include "game.h"
 
+#if NANOSAUR_USE_TVOS_STORAGE
+#include "TVOSStorage.h"
+#endif
+
 
 /****************************/
 /*    PROTOTYPES            */
@@ -413,6 +417,25 @@ PrefsType	prefs;
 				/* READ FILE */
 				/*************/
 					
+#if NANOSAUR_USE_TVOS_STORAGE
+	switch (TVOS_LoadUserData("Prefs", &prefs, sizeof(prefs)))
+	{
+		case kTVOSStorage_OK:
+			if (0 != strncmp(PREFS_MAGIC, prefs.magic, sizeof(prefs.magic)))
+			{
+				SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "prefs appear to be corrupt");
+				return badFileFormat;
+			}
+			*prefBlock = prefs;
+			return noErr;
+		case kTVOSStorage_NotFound:
+			break;		// Fall back to a file left in the (purgeable) prefs folder
+		default:
+			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "prefs appear to be corrupt");
+			return badFileFormat;
+	}
+#endif
+
 	MakePrefsFSSpec("Prefs", &file);
 	iErr = FSpOpenDF(&file, fsRdPerm, &refNum);	
 	if (iErr)
@@ -466,6 +489,12 @@ OSErr				iErr;
 short				refNum;
 long				count;
 						
+#if NANOSAUR_USE_TVOS_STORAGE
+	TVOS_SaveUserData("Prefs", prefs, sizeof(PrefsType));
+	(void) file; (void) iErr; (void) refNum; (void) count;
+	return;
+#endif
+
 				/* CREATE BLANK FILE */
 				
 	MakePrefsFSSpec("Prefs", &file);

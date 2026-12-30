@@ -39,12 +39,28 @@ typedef struct RenderModifiers
 	int						sortPriority;
 } RenderModifiers;
 
+// A screen-space quad for Render_Draw2DQuads. Coordinates are in window pixels
+// (origin at top-left); UVs follow the texture's row order (v0 = top row).
+typedef struct Render2DQuad
+{
+	float					left;
+	float					top;
+	float					right;
+	float					bottom;
+	float					u0;
+	float					v0;
+	float					u1;
+	float					v1;
+	TQ3ColorRGBA			color;
+} Render2DQuad;
+
 typedef enum
 {
 	kRendererTextureFlags_None			= 0,
 	kRendererTextureFlags_ClampU		= (1 << 0),
 	kRendererTextureFlags_ClampV		= (1 << 1),
 	kRendererTextureFlags_ClampBoth		= kRendererTextureFlags_ClampU | kRendererTextureFlags_ClampV,
+	kRendererTextureFlags_Mipmap		= (1 << 2),		// trilinear-filtered mip chain (UI art drawn at many sizes)
 } RendererTextureFlags;
 
 #pragma mark -
@@ -56,9 +72,40 @@ void DoFatalGLError(GLenum error, const char* function, int line);
 // Fills the argument with the default mesh rendering modifiers.
 void Render_SetDefaultModifiers(RenderModifiers* dest);
 
+// Creates shader programs and streaming buffers.
+// Call this function after creating the OpenGL context. Safe to call more than once.
+void Render_InitResources(void);
+
+// Frees GPU resources owned by the renderer. Call before destroying the OpenGL context.
+void Render_DisposeResources(void);
+
 // Sets up the initial renderer state.
 // Call this function after creating the OpenGL context.
 void Render_InitState(void);
+
+// Presents the back buffer (SDL_GL_SwapWindow, or the ANGLE swap on iOS).
+void Render_SwapWindow(void);
+
+// Sets the swap interval (0 = no vsync, 1 = vsync).
+void Render_SetSwapInterval(int interval);
+
+#pragma mark -
+
+// Replaces glLoadMatrixf(GL_PROJECTION/GL_MODELVIEW) for the 3D camera.
+// Matrices use QD3D's row-vector layout (identical in memory to OpenGL's column-major layout).
+void Render_SetCameraMatrices(const TQ3Matrix4x4* worldToView, const TQ3Matrix4x4* viewToFrustum);
+
+// Replaces glLightModel(GL_LIGHT_MODEL_AMBIENT) and glLight(GL_LIGHTi) for directional fill lights.
+// fillDirections are world-space directions in which the light travels.
+// fillColors are the final diffuse colors (color * brightness).
+void Render_SetLights(
+		const TQ3ColorRGB* ambient,
+		int numFillLights,
+		const TQ3Vector3D* fillDirections,
+		const TQ3ColorRGB* fillColors);
+
+// Replaces GL_LINEAR fog. Start/end are eye-space distances.
+void Render_SetFog(bool enabled, float fogStart, float fogEnd, TQ3ColorRGBA fogColor);
 
 #pragma mark -
 
@@ -79,6 +126,24 @@ GLuint Render_LoadTexture(
 
 // Uploads all textures from a 3DMF file to the GPU.
 // Requires an OpenGL context to be active.
+// Replaces glTexSubImage2D. The source rectangle starts at 'pixels' and its rows are
+// 'rowPixels' pixels apart. Accepts the same buffer formats as Render_LoadTexture.
+// internalFormat should match what the texture was created with (GL_RGB forces opaque alpha).
+void Render_UpdateTexture(
+		GLuint textureName,
+		int x,
+		int y,
+		int width,
+		int height,
+		int rowPixels,
+		GLenum internalFormat,
+		GLenum bufferFormat,
+		GLenum bufferType,
+		const GLvoid* pixels);
+
+// Replaces glDeleteTextures, keeping the renderer's texture binding cache coherent.
+void Render_DeleteTextures(int count, GLuint* textureNames);
+
 void Render_Load3DMFTextures(TQ3MetaFile* metaFile, GLuint* outTextureNames);
 
 #pragma mark -
@@ -126,6 +191,10 @@ void Render_Enter2D(void);
 
 void Render_Exit2D(void);
 
+// Draws alpha-blended screen-space quads with an optional texture (0 for flat color).
+// Can be called inside or outside Render_Enter2D/Render_Exit2D.
+void Render_Draw2DQuads(GLuint textureName, int numQuads, const Render2DQuad* quads);
+
 #pragma mark -
 
 void Render_AllocBackdrop(int width, int height);
@@ -135,6 +204,12 @@ void Render_DisposeBackdrop(void);
 void Render_ClearBackdrop(uint32_t argb);
 
 void Render_DrawBackdrop(bool keepBackdropAspectRatio);
+
+// Draws and presents one frame of the 2D backdrop (title, movies, settings,
+// freeze-frame fades). While iOS has the app in the background it issues no GL
+// work at all and just paces the loop; pending backdrop damage is kept for the
+// next visible frame.
+void Render_PresentBackdropFrame(void);
 
 #pragma mark -
 

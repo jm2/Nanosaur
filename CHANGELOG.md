@@ -1,8 +1,14 @@
 # Nanosaur changelog
 
-- **v1.4.5 (NOT RELEASED YET)**
+- **v1.5.0 (NOT RELEASED YET)**
+	- New Android, iOS and tvOS (Apple TV) ports.
+	- On-screen touch controls for phones, tablets and desktop touchscreens:
+	  fixed or floating stick, or D-pad; adjustable opacity and size (Settings > Touch Controls).
+	- New shader-based renderer targeting OpenGL 3.3 core / OpenGL ES 3.0
+	  (iOS renders through ANGLE on Metal, with ProMotion support).
+	- SDL 3 is now built from the pinned `extern/SDL3` submodule on every platform.
 	- Ported to SDL 3
-    - **NOTE:** The Mac version now requires macOS 10.13.
+	- **NOTE:** The Mac version now requires macOS 10.13.
 
 - **v1.4.4 (Feb. 5, 2023)**
 	- Fixed physics for very high framerates

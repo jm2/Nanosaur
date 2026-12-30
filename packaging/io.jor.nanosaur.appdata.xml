@@ -93,12 +93,24 @@
     </screenshot>
   </screenshots>
 
-  <url type="homepage">https://jorio.itch.io/nanosaur</url>
+  <url type="homepage">https://github.com/jm2/Nanosaur</url>
   <url type="donation">https://ko-fi.com/jorio</url>
-  <url type="vcs-browser">https://github.com/jorio/Nanosaur</url>
-  <url type="bugtracker">https://github.com/jorio/Nanosaur/issues</url>
+  <url type="vcs-browser">https://github.com/jm2/Nanosaur</url>
+  <url type="bugtracker">https://github.com/jm2/Nanosaur/issues</url>
 
   <releases>
+    <release version="1.5.0" date="2026-12-29">
+      <url>https://github.com/jm2/Nanosaur/releases/tag/v1.5.0</url>
+      <description>
+        <p>New in this release:</p>
+        <ul>
+          <li>Android, iOS and Apple TV versions</li>
+          <li>On-screen touch controls for phones, tablets and touchscreen computers</li>
+          <li>New shader-based renderer (OpenGL 3.3 / OpenGL ES 3.0)</li>
+          <li>Ported to SDL 3</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.4" date="2023-02-05">
       <url>https://github.com/jorio/Nanosaur/releases/tag/v1.4.4</url>
       <description>

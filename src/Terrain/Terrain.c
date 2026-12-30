@@ -239,7 +239,7 @@ void DisposeTerrain(void)
 
 			if (superTile->glTextureName)
 			{
-				glDeleteTextures(1, &superTile->glTextureName);
+				Render_DeleteTextures(1, &superTile->glTextureName);
 				superTile->glTextureName = 0;
 			}
 
@@ -983,18 +983,17 @@ static void UpdateSuperTileTexture(SuperTileMemoryType* superTilePtr)
 
 			/* RECREATE TEXTURE */
 
-	Render_BindTexture(superTilePtr->glTextureName);
-	glTexSubImage2D(
-			GL_TEXTURE_2D,
-			0,
+	Render_UpdateTexture(
+			superTilePtr->glTextureName,
 			0,
 			0,
 			SUPERTILE_TEXMAP_SIZE,
 			SUPERTILE_TEXMAP_SIZE,
+			SUPERTILE_TEXMAP_SIZE,
+			TILE_TEXTURE_INTERNAL_FORMAT,
 			TILE_TEXTURE_FORMAT,
 			TILE_TEXTURE_TYPE,
 			textureData);
-	CHECK_GL_ERROR();
 }
 
 

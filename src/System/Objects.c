@@ -494,7 +494,7 @@ ObjNode *tempNode;
 		// If the node has ownership of this mesh's OpenGL texture name, delete it
 		if (theNode->MeshList[i]->glTextureName && theNode->OwnsMeshTexture[i])
 		{
-			glDeleteTextures(1, &theNode->MeshList[i]->glTextureName);
+			Render_DeleteTextures(1, &theNode->MeshList[i]->glTextureName);
 			theNode->MeshList[i]->glTextureName = 0;
 		}
 

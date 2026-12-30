@@ -11,6 +11,7 @@
 /***************/
 
 #include "game.h"
+#include "touch_input.h"
 
 
 /**********************/
@@ -26,6 +27,13 @@ bool				gAnyNewKeysPressed = false;
 char				gTextInput[64];
 
 static KeyState		gNeedStates[NUM_CONTROL_NEEDS];
+
+// Key-down events seen this frame. On-screen keyboards (iOS/Android) may send a
+// key's down and up in the same event pump, which a keyboard-state snapshot
+// would never see.
+static bool			gKeyDownEventThisFrame[SDL_SCANCODE_COUNT];
+
+static bool			gBackgroundPausePending = false;
 
 
 /****************************/
@@ -87,8 +95,8 @@ const KeyBinding kDefaultKeyBindings[NUM_CONTROL_NEEDS] =
 [kNeed_UILeft			] = {{SDL_SCANCODE_LEFT,	0,						}, 0,					0,	{SDL_GAMEPAD_BUTTON_DPAD_LEFT,		SDL_GAMEPAD_BUTTON_INVALID,	}, SDL_GAMEPAD_AXIS_LEFTX,			-1,	},
 [kNeed_UIRight			] = {{SDL_SCANCODE_RIGHT,	0,						}, 0,					0,	{SDL_GAMEPAD_BUTTON_DPAD_RIGHT,		SDL_GAMEPAD_BUTTON_INVALID,	}, SDL_GAMEPAD_AXIS_LEFTX,			+1,	},
 [kNeed_UIConfirm		] = {{SDL_SCANCODE_RETURN,	SDL_SCANCODE_SPACE,		}, 0,					0,	{SDL_GAMEPAD_BUTTON_START,			SDL_GAMEPAD_BUTTON_SOUTH,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
-[kNeed_UIBack			] = {{SDL_SCANCODE_ESCAPE,	0,						}, 0,					0,	{SDL_GAMEPAD_BUTTON_BACK,			SDL_GAMEPAD_BUTTON_EAST,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
-[kNeed_UIPause			] = {{SDL_SCANCODE_ESCAPE,	0,						}, 0,					0,	{SDL_GAMEPAD_BUTTON_START,			SDL_GAMEPAD_BUTTON_INVALID,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
+[kNeed_UIBack			] = {{SDL_SCANCODE_ESCAPE,	SDL_SCANCODE_AC_BACK,	}, 0,					0,	{SDL_GAMEPAD_BUTTON_BACK,			SDL_GAMEPAD_BUTTON_EAST,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
+[kNeed_UIPause			] = {{SDL_SCANCODE_ESCAPE,	SDL_SCANCODE_AC_BACK,	}, 0,					0,	{SDL_GAMEPAD_BUTTON_START,			SDL_GAMEPAD_BUTTON_INVALID,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
 [kNeed_ToggleMusic		] = {{SDL_SCANCODE_M,		0,						}, 0,					0,	{SDL_GAMEPAD_BUTTON_INVALID,		SDL_GAMEPAD_BUTTON_INVALID,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
 [kNeed_ToggleAmbient	] = {{SDL_SCANCODE_B,		0,						}, 0,					0,	{SDL_GAMEPAD_BUTTON_INVALID,		SDL_GAMEPAD_BUTTON_INVALID,	}, SDL_GAMEPAD_AXIS_INVALID,		0,	},
 };
@@ -124,10 +132,85 @@ static inline void UpdateKeyState(KeyState* state, bool downNow)
 	}
 }
 
+/******************** APP LIFECYCLE (MOBILE) ************************/
+
+static bool SDLCALL HandleAppLifecycleEvent(void* userdata, SDL_Event* event)
+{
+	(void) userdata;
+
+	switch (event->type)
+	{
+		case SDL_EVENT_WILL_ENTER_BACKGROUND:
+		case SDL_EVENT_DID_ENTER_BACKGROUND:
+			QD3D_OnAppWillEnterBackground();
+			TouchInput_ClearFingers();
+			// Auto-pause a level in progress so mobile players don't come back
+			// mid-fight, and so touch-only devices can always reach the pause menu.
+			if (gTerrainPtr && !gGamePaused)
+				gBackgroundPausePending = true;
+			break;
+
+		case SDL_EVENT_DID_ENTER_FOREGROUND:
+			QD3D_OnAppDidEnterForeground();
+			break;
+
+		default:
+			break;
+	}
+
+	return true;
+}
+
 /************************* INIT INPUT *********************************/
 
 void InitInput(void)
 {
+	SDL_memset(gRawKeyboardState, 0, sizeof(gRawKeyboardState));
+	SDL_memset(gNeedStates, 0, sizeof(gNeedStates));
+	SDL_memset(gKeyDownEventThisFrame, 0, sizeof(gKeyDownEventThisFrame));
+	gBackgroundPausePending = false;
+	TouchInput_Reset();
+
+	// Remove-then-add is idempotent and survives an SDL_Quit/SDL_Init cycle
+	// (Android can reuse the process for a new session).
+	SDL_RemoveEventWatch(HandleAppLifecycleEvent, NULL);
+	if (!SDL_AddEventWatch(HandleAppLifecycleEvent, NULL))
+		SDL_Log("Could not install application lifecycle event watch: %s", SDL_GetError());
+}
+
+bool ConsumeBackgroundPauseRequest(void)
+{
+	bool pending = gBackgroundPausePending;
+	gBackgroundPausePending = false;
+	return pending;
+}
+
+/******************** TOUCH OVERLAY -> NEEDS ************************/
+
+static bool GetTouchNeedState(int needID, const TouchOutputState* t)
+{
+	switch (needID)
+	{
+		case kNeed_Forward:			return t->forward;
+		case kNeed_Backward:		return t->backward;
+		case kNeed_TurnLeft:		return t->turnLeft;
+		case kNeed_TurnRight:		return t->turnRight;
+		case kNeed_Jump:			return t->jump;
+		case kNeed_Attack:			return t->attack;
+		case kNeed_NextWeapon:		return t->nextWeapon;
+		case kNeed_PickUp:			return t->pickUp;
+		case kNeed_JetUp:			return t->jetUp;
+		case kNeed_JetDown:			return t->jetDown;
+		case kNeed_CameraMode:		return t->cameraMode;
+		case kNeed_UIUp:			return t->uiUp;
+		case kNeed_UIDown:			return t->uiDown;
+		case kNeed_UILeft:			return t->uiLeft;
+		case kNeed_UIRight:			return t->uiRight;
+		case kNeed_UIConfirm:		return t->uiConfirm;
+		case kNeed_UIBack:			return t->uiBack;
+		case kNeed_UIPause:			return t->pause;
+		default:					return false;
+	}
 }
 
 
@@ -145,10 +228,15 @@ void UpdateInput(void)
 
 	int mouseWheelDelta = 0;
 
+	SDL_memset(gKeyDownEventThisFrame, 0, sizeof(gKeyDownEventThisFrame));
+	TouchInput_BeginFrame();
+
 	SDL_PumpEvents();
 	SDL_Event event;
 	while (SDL_PollEvent(&event))
 	{
+		TouchInput_HandleEvent(&event);
+
 		switch (event.type)
 		{
 			case SDL_EVENT_QUIT:
@@ -191,6 +279,11 @@ void UpdateInput(void)
 				SDL_snprintf(gTextInput, sizeof(gTextInput), "%s", event.text.text);
 				break;
 
+			case SDL_EVENT_KEY_DOWN:
+				if (!event.key.repeat && event.key.scancode < SDL_SCANCODE_COUNT)
+					gKeyDownEventThisFrame[event.key.scancode] = true;
+				break;
+
 			case SDL_EVENT_GAMEPAD_ADDED:
 				TryOpenGamepad(false);
 				break;
@@ -225,7 +318,23 @@ void UpdateInput(void)
 		// fill out the rest
 		for (int i = minNumKeys; i < SDL_SCANCODE_COUNT; i++)
 			UpdateKeyState(&gRawKeyboardState[i], false);
+
+		// Catch keys that went down and up within this frame (on-screen keyboards)
+		for (int i = 0; i < SDL_SCANCODE_COUNT; i++)
+		{
+			if (gKeyDownEventThisFrame[i] && !(gRawKeyboardState[i] & (KEYSTATE_ACTIVE_BIT | KEYSTATE_IGNORE_BIT)))
+			{
+				gRawKeyboardState[i] = KEYSTATE_PRESSED;
+				gAnyNewKeysPressed = true;
+			}
+		}
 	}
+
+	// --------------------------------------------
+	// Evaluate touch overlay
+
+	TouchInput_EndFrame();
+	const TouchOutputState* touch = TouchInput_GetOutput();
 
 	// --------------------------------------------
 	// Intercept system key chords
@@ -269,6 +378,8 @@ void UpdateInput(void)
 		if ((kb->mouseWheelDelta > 0 && mouseWheelDelta > 0) || (kb->mouseWheelDelta < 0 && mouseWheelDelta < 0))
 			downNow |= true;
 
+		downNow |= GetTouchNeedState(i, touch);
+
 		if (gSDLGamepad)
 		{
 			for (int j = 0; j < KEYBINDING_MAX_GAMEPAD_BUTTONS; j++)
@@ -305,7 +416,9 @@ bool IsCmdQPressed(void)
 
 bool UserWantsOut(void)
 {
-	return GetNewNeedState(kNeed_UIConfirm) || GetNewNeedState(kNeed_UIBack);
+	return GetNewNeedState(kNeed_UIConfirm)
+		|| GetNewNeedState(kNeed_UIBack)
+		|| TouchInput_TappedThisFrame();		// any tap skips splash screens and movies
 }
 
 
@@ -377,7 +490,8 @@ SDL_Gamepad* TryOpenGamepad(bool showMessage)
 
 	if (newGamepad)
 	{
-		// OK
+		gSDLGamepad = newGamepad;
+		SDL_Log("Opened gamepad: %s", SDL_GetGamepadName(newGamepad));
 	}
 	else if (numJoysticks == 0)
 	{
