@@ -1,3 +1,6 @@
+// Altered for Nanosaur from SDL 3.4.12's android-project copy: the report-characteristic Pattern
+// is compiled once, as a static field, rather than for each characteristic, and trailing
+// whitespace is trimmed. See THIRD-PARTY-LICENSES.md.
 package org.libsdl.app;
 
 import android.content.Context;

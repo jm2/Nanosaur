@@ -1,3 +1,6 @@
+// Altered for Nanosaur from SDL 3.4.12's android-project copy: a controller unplugged while it is
+// being added is skipped, and the API 29 motion listener carries @TargetApi(29) for lint. See
+// THIRD-PARTY-LICENSES.md.
 package org.libsdl.app;
 
 import java.util.ArrayList;

@@ -1,3 +1,6 @@
+// Altered for Nanosaur from SDL 3.4.12's android-project copy: only direct touchscreen finger
+// events are forwarded as SDL touch; trackpads, mouse-compatibility events and TOOL_TYPE_UNKNOWN
+// are not. See THIRD-PARTY-LICENSES.md.
 package org.libsdl.app;
 
 

@@ -271,7 +271,12 @@ headers not compiled on every runner. Its distinct licensed material includes:
 - SDL's Android Java glue vendored under `AndroidBuild/app/src/main/java/org/libsdl/app/`
   (`SDLActivity.java`, `SDLControllerManager.java`, `HIDDevice*.java`, and siblings). This is
   part of SDL3 and is covered by the same zlib license reproduced in the SDL3 section above;
-  it ships compiled into the Android APK.
+  it ships compiled into the Android APK. Six of these files are altered versions of the
+  SDL 3.4.12 copies in `extern/SDL3/android-project`, not SDL's originals: `SDLActivity.java`,
+  `SDLControllerManager.java`, `SDLSurface.java`, `HIDDeviceManager.java`, `HIDDeviceUSB.java`
+  and `HIDDeviceBLESteamController.java`. Each starts with a note summarizing what was altered;
+  diff it against SDL's copy to see the exact changes. The other files differ from SDL's
+  copies at most in trailing whitespace.
 
 ## Pomme
 
